@@ -1,0 +1,14 @@
+# Local ZWRT source checkout and sibling projects
+ZWRT/
+zte133-flash/
+
+# Local OpenWrt build outputs
+dl/
+bin/
+build_dir/
+staging_dir/
+logs/
+tmp/
+firmware/
+.config
+.config.old

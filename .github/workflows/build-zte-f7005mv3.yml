@@ -1,0 +1,153 @@
+name: Build ZWRT F7005MV3 Firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      zwrt_ref:
+        description: 'ZWRT branch, tag or commit to build'
+        required: true
+        default: 'next'
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-zte-f7005mv3.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zwrt-f7005mv3-build
+  cancel-in-progress: false
+
+env:
+  ZWRT_REF: ${{ github.event.inputs.zwrt_ref || 'next' }}
+  ZWRT_DIR: zwrt
+  TARGET_DIR: bin/targets/zte/zx279133
+  IMAGE_PREFIX: immortalwrt-zte-zx279133-zte_f7005mv3
+
+jobs:
+  build:
+    name: Build zte_f7005mv3
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update -y
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y \
+            build-essential ca-certificates clang ccache cmake curl device-tree-compiler \
+            file flex bison gawk gcc g++ gettext git libelf-dev libncurses-dev libssl-dev \
+            libpython3-dev libz-dev llvm lld patch perl pkgconf python3 python3-pip \
+            python3-pyelftools rsync unzip wget xz-utils zlib1g-dev zstd squashfs-tools
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y \
+            ack antlr3 autoconf automake autopoint binutils bzip2 cpio ecj fastjar \
+            gcc-multilib g++-multilib gnutls-dev gperf haveged help2man intltool \
+            lib32gcc-s1 libc6-dev-i386 libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libreadline-dev libtool libyaml-dev lrzsz mkisofs \
+            msmtp nano ninja-build p7zip p7zip-full python3-ply python3-docutils \
+            qemu-utils re2c scons subversion swig texinfo uglifyjs upx-ucl vim xmlto xxd || true
+          ccache -M 5G
+
+      - name: Checkout ZWRT source
+        uses: actions/checkout@v4
+        with:
+          repository: fxfall/ZWRT
+          ref: ${{ env.ZWRT_REF }}
+          path: ${{ env.ZWRT_DIR }}
+          fetch-depth: 1
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ env.ZWRT_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ env.ZWRT_REF }}-
+            ccache-${{ runner.os }}-
+
+      - name: Restore downloaded source archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ZWRT_DIR }}/dl
+          key: dl-${{ runner.os }}-${{ hashFiles(format('{0}/feeds.conf.default', env.ZWRT_DIR)) }}-${{ github.run_id }}
+          restore-keys: |
+            dl-${{ runner.os }}-${{ hashFiles(format('{0}/feeds.conf.default', env.ZWRT_DIR)) }}-
+            dl-${{ runner.os }}-
+
+      - name: Install feeds and configure zte_f7005mv3
+        working-directory: ${{ env.ZWRT_DIR }}
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          cat > .config <<'EOF'
+          CONFIG_TARGET_zte=y
+          CONFIG_TARGET_zte_zx279133=y
+          CONFIG_TARGET_zte_zx279133_DEVICE_zte_f7005mv3=y
+          CONFIG_CCACHE=y
+          EOF
+          make defconfig
+          grep -q '^CONFIG_TARGET_zte_zx279133_DEVICE_zte_f7005mv3=y$' .config
+
+      - name: Download package sources
+        run: |
+          make -C "$ZWRT_DIR" download -j"$(nproc)" || make -C "$ZWRT_DIR" download -j1
+
+      - name: Compile firmware
+        run: |
+          make -C "$ZWRT_DIR" -j"$(nproc)" || make -C "$ZWRT_DIR" -j1 V=s
+          ccache -s || true
+
+      - name: Collect firmware images
+        id: images
+        run: |
+          set -euo pipefail
+          OUT="$ZWRT_DIR/$TARGET_DIR"
+          echo 'Build output:'
+          ls -lh "$OUT"
+
+          INITRAMFS=$(find "$OUT" -maxdepth 1 -type f -name '*zte_f7005mv3*initramfs.itb' | head -n 1 || true)
+          SYSUPGRADE=$(find "$OUT" -maxdepth 1 -type f -name '*zte_f7005mv3*squashfs-sysupgrade.bin' | head -n 1 || true)
+          test -n "$INITRAMFS" && test -s "$INITRAMFS" || { echo '::error::initramfs.itb not found'; exit 1; }
+          test -n "$SYSUPGRADE" && test -s "$SYSUPGRADE" || { echo '::error::squashfs-sysupgrade.bin not found'; exit 1; }
+
+          mkdir -p firmware
+          cp "$INITRAMFS" "firmware/${IMAGE_PREFIX}-initramfs.itb"
+          cp "$SYSUPGRADE" "firmware/${IMAGE_PREFIX}-squashfs-sysupgrade.bin"
+          cp "$ZWRT_DIR/.config" firmware/build.config
+          (
+            cd firmware
+            sha256sum *.itb *.bin build.config > SHA256SUMS
+          )
+          cat firmware/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          echo "zwrt_sha=$(git -C "$ZWRT_DIR" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zwrt-zte_f7005mv3
+          path: firmware/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZWRT_SHA: ${{ steps.images.outputs.zwrt_sha }}
+          TAG: zwrt-f7005mv3-${{ github.run_number }}-${{ github.run_attempt }}
+        run: |
+          gh release create "$TAG" firmware/* \
+            --title "ZWRT F7005MV3 (${{ env.ZWRT_REF }} @ ${ZWRT_SHA:0:7})" \
+            --notes "Automated ZWRT build for ZTE ZXHN F7005MV3 (zte_f7005mv3).
+
+          - Source: fxfall/ZWRT@${{ env.ZWRT_REF }} (${ZWRT_SHA})
+          - Build: #${{ github.run_number }}, attempt ${{ github.run_attempt }}
+          - Images: ${IMAGE_PREFIX}-initramfs.itb, ${IMAGE_PREFIX}-squashfs-sysupgrade.bin
+          - Flashing guide: https://github.com/fxfall/ZWRT/blob/next/docs/flashing/ttl-flash-f7005mv3.md
+
+          Verify downloads with SHA256SUMS before flashing."
