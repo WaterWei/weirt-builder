@@ -24,4 +24,12 @@
 
 工作流只选一个机型，使用 ZWRT 官方 3 行最小配置加 `CONFIG_CCACHE=y`，并由设备定义自动带上 LuCI、`luci-app-zte-pon`、NPU/PON 驱动等默认包。启用了 ccache 与 `dl/` 缓存以加快重复编译。
 
+固件内置 **Prism**（ZWRT 源码自带的 `luci-app-prism`，负责 nftables 透明代理、Fake-IP、`npu_tun` 硬件直通与 BTTL SEC/kTLS 编排）和 **sing-box-zte** 定制核心：构建时从 `v62p7w24s9-pixel/sing-box-zte` 的 `v1.14.8-zxsec.2` 下载 arm64 静态二进制，校验 SHA256 后放入固件 `/etc/prism/core/sing-box`，并把 Prism 默认配置改为 `core_type='singbox'`、`core_mode='custom'`。同时显式编入 `kmod-nft-tproxy`、`kmod-nft-socket`、`kmod-nft-nat`、`kmod-npu-tun`、`kmod-tun`；不再需要 PassWall 2、Xray、ChinaDNS-NG 及任何第三方 PassWall 源码 feed。
+
+Prism 默认配置保持关闭（`enabled='0'`），`dataplane_mode='tun'`、`tun_stack='system'`、`npu_offload=1`、`sec_offload=1`、`ktls_tx=1`，Fake-IP 为 `198.18.0.0/15` / `fc00::/18`。刷入后在 LuCI **服务 → Prism** 中添加 sing-box JSON 配置/节点并启用即可。
+
+工作流默认跟随上游 `next` 最新代码，不绑定旧提交；所有 WeiRT 定制都在 checkout 之后由 `.github/scripts/apply-weirt-rules.py` 以幂等替换规则重新应用，因此每次同步上游后都会以最新的 ZWRT 内核和软件源配置重新构建。上游结构变化导致某条规则匹配不上时，构建会直接报错，不会静默回退。内核模块（`kmod-nft-tproxy` 等）和 Prism 随新固件一起编译/打包。
+
+品牌与版本：系统默认 hostname 设为 **WeiRT**（`config_generate` 默认值，加上首次启动的 `uci-defaults` 迁移规则，保留配置刷机也会改过来）；网页左上角品牌名固定显示 **WeiRT**（Design 主题 `header.ut`，不依赖 hostname 迁移是否已执行）；固件描述设为 `WeiRT 25.12`（`CONFIG_VERSION_DIST`/`CONFIG_VERSION_NUMBER`，并从 `/etc/openwrt_release`、`/etc/os-release` 中去掉修订号后缀），所以 LuCI 状态页的“固件版本”显示为 `WeiRT 25.12 / LuCI openwrt-25.12 branch`。
+
 本地参考源码已浅克隆在上一级目录的 `ZWRT/`（不纳入本仓库）。
