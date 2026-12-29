@@ -54,6 +54,17 @@ jobs:
             qemu-utils re2c scons subversion swig texinfo uglifyjs upx-ucl vim xmlto xxd || true
           ccache -M 5G
 
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: Verify Node.js 24
+        run: |
+          node --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = "24"
+
       - name: Checkout ZWRT source
         uses: actions/checkout@v4
         with:
