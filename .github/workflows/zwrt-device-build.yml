@@ -149,7 +149,7 @@ jobs:
           CONFIG_VERSION_DIST="WeiRT"
           CONFIG_VERSION_NUMBER="25.12"
           CONFIG_PACKAGE_luci-app-prism=y
-          CONFIG_PACKAGE_kmod-npu-tun=y
+          CONFIG_PACKAGE_kmod-nnp=y
           CONFIG_PACKAGE_kmod-tun=y
           CONFIG_PACKAGE_kmod-nft-tproxy=y
           CONFIG_PACKAGE_kmod-nft-socket=y
@@ -160,21 +160,24 @@ jobs:
           CONFIG_PACKAGE_luci-theme-maofan=y
           EOF
           make defconfig
-          grep -q "^CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}=y$" .config
-          grep -q '^CONFIG_IMAGEOPT=y$' .config
-          grep -q '^CONFIG_VERSIONOPT=y$' .config
-          grep -q '^CONFIG_VERSION_DIST="WeiRT"$' .config
-          grep -q '^CONFIG_VERSION_NUMBER="25.12"$' .config
-          grep -q '^CONFIG_PACKAGE_luci-app-prism=y$' .config
-          grep -q '^CONFIG_PACKAGE_kmod-npu-tun=y$' .config
-          grep -q '^CONFIG_PACKAGE_kmod-tun=y$' .config
-          grep -q '^CONFIG_PACKAGE_kmod-nft-tproxy=y$' .config
-          grep -q '^CONFIG_PACKAGE_kmod-nft-socket=y$' .config
-          grep -q '^CONFIG_PACKAGE_kmod-nft-nat=y$' .config
-          grep -q '^CONFIG_PACKAGE_maofan-data=y$' .config
-          grep -q '^CONFIG_PACKAGE_maofan-stun=y$' .config
-          grep -q '^CONFIG_PACKAGE_luci-app-maofan=y$' .config
-          grep -q '^CONFIG_PACKAGE_luci-theme-maofan=y$' .config
+          check() {
+            grep -q "^$1=y$" .config || { echo "::error::missing $1=y"; exit 1; }
+          }
+          check "CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}"
+          check CONFIG_IMAGEOPT
+          check CONFIG_VERSIONOPT
+          check 'CONFIG_VERSION_DIST="WeiRT"'
+          check 'CONFIG_VERSION_NUMBER="25.12"'
+          check CONFIG_PACKAGE_luci-app-prism
+          check CONFIG_PACKAGE_kmod-nnp
+          check CONFIG_PACKAGE_kmod-tun
+          check CONFIG_PACKAGE_kmod-nft-tproxy
+          check CONFIG_PACKAGE_kmod-nft-socket
+          check CONFIG_PACKAGE_kmod-nft-nat
+          check CONFIG_PACKAGE_maofan-data
+          check CONFIG_PACKAGE_maofan-stun
+          check CONFIG_PACKAGE_luci-app-maofan
+          check CONFIG_PACKAGE_luci-theme-maofan
 
       - name: Download package sources
         run: |
