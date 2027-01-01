@@ -32,6 +32,7 @@ env:
   IMAGE_PREFIX: immortalwrt-zte-zx279133-${{ inputs.device }}
   DISPLAY_NAME: ${{ inputs.display_name }}
   GUIDE_FILE: ${{ inputs.guide_file }}
+  MAOFAN_THEME_REF: v1.3.6
 
 jobs:
   build:
@@ -113,6 +114,26 @@ jobs:
         run: |
           python3 .github/scripts/apply-weirt-rules.py "$ZWRT_DIR"
 
+      - name: Install MaoFan theme packages (default theme)
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/luci-theme-maofan
+          git clone --depth 1 --branch "$MAOFAN_THEME_REF" -q https://github.com/huladabang/luci-theme-maofan.git /tmp/luci-theme-maofan
+          mkdir -p "$ZWRT_DIR/package/maofan"
+          for pkg in maofan-data maofan-stun luci-app-maofan luci-theme-maofan; do
+            cp -a "/tmp/luci-theme-maofan/packages/$pkg" "$ZWRT_DIR/package/maofan/"
+          done
+          test -f "$ZWRT_DIR/package/maofan/luci-theme-maofan/Makefile"
+          mkdir -p "$ZWRT_DIR/files/etc/uci-defaults"
+          cat > "$ZWRT_DIR/files/etc/uci-defaults/98-maofan-default-theme" <<'EOF'
+          #!/bin/sh
+          uci -q set luci.themes.Maofan='/luci-static/maofan'
+          uci -q set luci.main.mediaurlbase='/luci-static/maofan'
+          uci -q commit luci
+          exit 0
+          EOF
+          chmod 0755 "$ZWRT_DIR/files/etc/uci-defaults/98-maofan-default-theme"
+
       - name: Install feeds and configure ${{ inputs.device }}
         working-directory: ${{ env.ZWRT_DIR }}
         run: |
@@ -133,6 +154,10 @@ jobs:
           CONFIG_PACKAGE_kmod-nft-tproxy=y
           CONFIG_PACKAGE_kmod-nft-socket=y
           CONFIG_PACKAGE_kmod-nft-nat=y
+          CONFIG_PACKAGE_maofan-data=y
+          CONFIG_PACKAGE_maofan-stun=y
+          CONFIG_PACKAGE_luci-app-maofan=y
+          CONFIG_PACKAGE_luci-theme-maofan=y
           EOF
           make defconfig
           grep -q "^CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}=y$" .config
@@ -146,6 +171,10 @@ jobs:
           grep -q '^CONFIG_PACKAGE_kmod-nft-tproxy=y$' .config
           grep -q '^CONFIG_PACKAGE_kmod-nft-socket=y$' .config
           grep -q '^CONFIG_PACKAGE_kmod-nft-nat=y$' .config
+          grep -q '^CONFIG_PACKAGE_maofan-data=y$' .config
+          grep -q '^CONFIG_PACKAGE_maofan-stun=y$' .config
+          grep -q '^CONFIG_PACKAGE_luci-app-maofan=y$' .config
+          grep -q '^CONFIG_PACKAGE_luci-theme-maofan=y$' .config
 
       - name: Download package sources
         run: |
@@ -201,6 +230,7 @@ jobs:
           - Source: fxfall/ZWRT@${ZWRT_REF} (${ZWRT_SHA})
           - Build: #${GITHUB_RUN_NUMBER}, attempt ${GITHUB_RUN_ATTEMPT}
           - Images: ${IMAGE_PREFIX}-initramfs.itb, ${IMAGE_PREFIX}-squashfs-sysupgrade.bin
-          - Flashing guide: https://github.com/fxfall/ZWRT/blob/next/docs/flashing/${GUIDE_FILE}
+          - Default theme: MaoFan ${MAOFAN_THEME_REF} (luci-theme-maofan, enabled via uci-defaults)
+          - Flashing guide: https://github.com/fxfall/ZWRT/blob/${ZWRT_REF}/docs/flashing/${GUIDE_FILE}
 
           Verify downloads with SHA256SUMS before flashing."

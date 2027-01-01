@@ -6,7 +6,7 @@ on:
       zwrt_ref:
         description: 'ZWRT branch, tag or commit to build'
         required: true
-        default: 'next'
+        default: 'master'
         type: string
   push:
     branches:
@@ -27,7 +27,7 @@ jobs:
   build:
     uses: ./.github/workflows/zwrt-device-build.yml
     with:
-      zwrt_ref: ${{ github.event.inputs.zwrt_ref || 'next' }}
+      zwrt_ref: ${{ github.event.inputs.zwrt_ref || 'master' }}
       device: zte_f7005mv3
       display_name: F7005MV3
       release_prefix: f7005mv3

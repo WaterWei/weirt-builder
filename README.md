@@ -8,8 +8,8 @@
 
 | 机型 | profile | Actions 入口 | 产物前缀 | 刷机教程 |
 | --- | --- | --- | --- | --- |
-| ZTE ZXHN F7005MV3 | `zte_f7005mv3` | Build ZWRT F7005MV3 Firmware | `immortalwrt-zte-zx279133-zte_f7005mv3` | [ttl-flash-f7005mv3.md](https://github.com/fxfall/ZWRT/blob/next/docs/flashing/ttl-flash-f7005mv3.md) |
-| Skyworth SK-D847N | `skyworth_sk-d847n` | Build ZWRT SK-D847N Firmware | `immortalwrt-zte-zx279133-skyworth_sk-d847n` | [ttl-flash-sk-d847n.md](https://github.com/fxfall/ZWRT/blob/next/docs/flashing/ttl-flash-sk-d847n.md) |
+| ZTE ZXHN F7005MV3 | `zte_f7005mv3` | Build ZWRT F7005MV3 Firmware | `immortalwrt-zte-zx279133-zte_f7005mv3` | [ttl-flash-f7005mv3.md](https://github.com/fxfall/ZWRT/blob/master/docs/flashing/ttl-flash-f7005mv3.md) |
+| Skyworth SK-D847N | `skyworth_sk-d847n` | Build ZWRT SK-D847N Firmware | `immortalwrt-zte-zx279133-skyworth_sk-d847n` | [ttl-flash-sk-d847n.md](https://github.com/fxfall/ZWRT/blob/master/docs/flashing/ttl-flash-sk-d847n.md) |
 
 ## 产物
 
@@ -26,7 +26,7 @@
 ## 怎么触发编译
 
 1. 打开本仓库 **Actions**，按机型选择 **Build ZWRT F7005MV3 Firmware** 或 **Build ZWRT SK-D847N Firmware** → **Run workflow**。
-2. `zwrt_ref` 默认为 `next`，需要测试其他分支或提交时填入对应引用。
+2. `zwrt_ref` 默认为 `master`，需要测试其他分支或提交时填入对应引用。
 3. 编译成功后，固件同时出现在该次运行的 **Artifacts** 和仓库的 **Releases** 中。
 
 修改 `.github/workflows/build-zte-f7005mv3.yml`、共享工作流 `.github/workflows/zwrt-device-build.yml` 或 `.github/scripts/apply-weirt-rules.py` 并推送到 `main` 会触发 F7005MV3 编译；SK-D847N 通过 Actions 手动触发。
@@ -39,7 +39,9 @@
 
 Prism 默认配置保持关闭（`enabled='0'`），`dataplane_mode='tun'`、`tun_stack='system'`、`npu_offload=1`、`sec_offload=1`、`ktls_tx=1`，Fake-IP 为 `198.18.0.0/15` / `fc00::/18`。刷入后在 LuCI **服务 → Prism** 中添加 sing-box JSON 配置/节点并启用即可。
 
-工作流默认跟随上游 `next` 最新代码，不绑定旧提交；所有 WeiRT 定制都在 checkout 之后由 `.github/scripts/apply-weirt-rules.py` 以幂等替换规则重新应用，因此每次同步上游后都会以最新的 ZWRT 内核和软件源配置重新构建。上游结构变化导致某条规则匹配不上时，构建会直接报错，不会静默回退。内核模块（`kmod-nft-tproxy` 等）和 Prism 随新固件一起编译/打包。
+默认主题：固件内置 **MaoFan（猫点饭）** 主题 **v1.3.6**，包含 `luci-theme-maofan`、`luci-app-maofan`、`maofan-data`、`maofan-stun` 四个包；构建时固定从 `huladabang/luci-theme-maofan` 的 `v1.3.6` 标签复制到 `package/maofan/`。首次启动由 `files/etc/uci-defaults/98-maofan-default-theme` 把 `luci.main.mediaurlbase` 设为 `/luci-static/maofan`，所以刷机后默认显示 MaoFan 主题；需要换回其他主题可在 LuCI 里修改。`nlbwmon` 未默认加入（主题会在未安装时使用 conntrack 统计）。
+
+工作流默认跟随上游 `master` 最新代码，不绑定旧提交；所有 WeiRT 定制都在 checkout 之后由 `.github/scripts/apply-weirt-rules.py` 以幂等替换规则重新应用，因此每次同步上游后都会以最新的 ZWRT 内核和软件源配置重新构建。上游结构变化导致某条规则匹配不上时，构建会直接报错，不会静默回退。内核模块（`kmod-nft-tproxy` 等）和 Prism 随新固件一起编译/打包。
 
 品牌与版本：系统默认 hostname 设为 **WeiRT**（`config_generate` 默认值，加上首次启动的 `uci-defaults` 迁移规则，保留配置刷机也会改过来）；网页左上角品牌名固定显示 **WeiRT**（Design 主题 `header.ut`，不依赖 hostname 迁移是否已执行）；固件描述设为 `WeiRT 25.12`（`CONFIG_VERSION_DIST`/`CONFIG_VERSION_NUMBER`，并从 `/etc/openwrt_release`、`/etc/os-release` 中去掉修订号后缀），所以 LuCI 状态页的“固件版本”显示为 `WeiRT 25.12 / LuCI openwrt-25.12 branch`。
 
