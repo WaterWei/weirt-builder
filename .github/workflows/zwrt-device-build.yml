@@ -1,0 +1,206 @@
+name: Build ZWRT Device Firmware (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      zwrt_ref:
+        description: 'ZWRT branch, tag or commit to build'
+        required: true
+        type: string
+      device:
+        description: 'OpenWrt device profile (e.g. zte_f7005mv3 or skyworth_sk-d847n)'
+        required: true
+        type: string
+      display_name:
+        description: 'Human-readable model name for job/release titles'
+        required: true
+        type: string
+      release_prefix:
+        description: 'Release tag prefix (e.g. f7005mv3 or sk-d847n)'
+        required: true
+        type: string
+      guide_file:
+        description: 'Upstream flashing guide filename under docs/flashing'
+        required: true
+        type: string
+
+env:
+  ZWRT_REF: ${{ inputs.zwrt_ref }}
+  ZWRT_DIR: zwrt
+  TARGET_DIR: bin/targets/zte/zx279133
+  DEVICE: ${{ inputs.device }}
+  IMAGE_PREFIX: immortalwrt-zte-zx279133-${{ inputs.device }}
+  DISPLAY_NAME: ${{ inputs.display_name }}
+  GUIDE_FILE: ${{ inputs.guide_file }}
+
+jobs:
+  build:
+    name: Build ${{ inputs.device }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update -y
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y \
+            build-essential ca-certificates clang ccache cmake curl device-tree-compiler \
+            file flex bison gawk gcc g++ gettext git libelf-dev libncurses-dev libssl-dev \
+            libpython3-dev libz-dev llvm lld patch perl pkgconf python3 python3-pip \
+            python3-pyelftools rsync unzip wget xz-utils zlib1g-dev zstd squashfs-tools
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y \
+            ack antlr3 autoconf automake autopoint binutils bzip2 cpio ecj fastjar \
+            gcc-multilib g++-multilib gnutls-dev gperf haveged help2man intltool \
+            lib32gcc-s1 libc6-dev-i386 libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libreadline-dev libtool libyaml-dev lrzsz mkisofs \
+            msmtp nano ninja-build p7zip p7zip-full python3-ply python3-docutils \
+            qemu-utils re2c scons subversion swig texinfo uglifyjs upx-ucl vim xmlto xxd || true
+          ccache -M 5G
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          check-latest: true
+
+      - name: Verify Node.js 24
+        run: |
+          node --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = "24"
+
+      - name: Checkout ZWRT source
+        uses: actions/checkout@v4
+        with:
+          repository: fxfall/ZWRT
+          ref: ${{ env.ZWRT_REF }}
+          path: ${{ env.ZWRT_DIR }}
+          fetch-depth: 1
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ env.ZWRT_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ env.ZWRT_REF }}-
+            ccache-${{ runner.os }}-
+
+      - name: Restore downloaded source archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ZWRT_DIR }}/dl
+          key: dl-${{ runner.os }}-${{ hashFiles(format('{0}/feeds.conf.default', env.ZWRT_DIR)) }}-${{ github.run_id }}
+          restore-keys: |
+            dl-${{ runner.os }}-${{ hashFiles(format('{0}/feeds.conf.default', env.ZWRT_DIR)) }}-
+            dl-${{ runner.os }}-
+
+      - name: Bundle Prism sing-box-zte core
+        working-directory: ${{ env.ZWRT_DIR }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/v62p7w24s9-pixel/sing-box-zte/releases/download/v1.14.8-zxsec.2/sing-box-linux-arm64-1.14.8-zxsec.2.gz"
+          curl -fsSL --retry 3 -o /tmp/sing-box-zte.gz "$url"
+          echo "158bba887469a95347dc6589e763a6e1224cf509a0d0204292cfbf5a91f91503  /tmp/sing-box-zte.gz" | sha256sum -c -
+          mkdir -p files/etc/prism/core
+          gzip -dc /tmp/sing-box-zte.gz > files/etc/prism/core/sing-box
+          echo "67059fd40a8f58091c056deffdd86b455886ab52bb0cec33d7992f95f8410dbe  files/etc/prism/core/sing-box" | sha256sum -c -
+          chmod 0755 files/etc/prism/core/sing-box
+
+      - name: Apply WeiRT replacement rules
+        run: |
+          python3 .github/scripts/apply-weirt-rules.py "$ZWRT_DIR"
+
+      - name: Install feeds and configure ${{ inputs.device }}
+        working-directory: ${{ env.ZWRT_DIR }}
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          cat > .config <<EOF
+          CONFIG_TARGET_zte=y
+          CONFIG_TARGET_zte_zx279133=y
+          CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}=y
+          CONFIG_CCACHE=y
+          CONFIG_IMAGEOPT=y
+          CONFIG_VERSIONOPT=y
+          CONFIG_VERSION_DIST="WeiRT"
+          CONFIG_VERSION_NUMBER="25.12"
+          CONFIG_PACKAGE_luci-app-prism=y
+          CONFIG_PACKAGE_kmod-npu-tun=y
+          CONFIG_PACKAGE_kmod-tun=y
+          CONFIG_PACKAGE_kmod-nft-tproxy=y
+          CONFIG_PACKAGE_kmod-nft-socket=y
+          CONFIG_PACKAGE_kmod-nft-nat=y
+          EOF
+          make defconfig
+          grep -q "^CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}=y$" .config
+          grep -q '^CONFIG_IMAGEOPT=y$' .config
+          grep -q '^CONFIG_VERSIONOPT=y$' .config
+          grep -q '^CONFIG_VERSION_DIST="WeiRT"$' .config
+          grep -q '^CONFIG_VERSION_NUMBER="25.12"$' .config
+          grep -q '^CONFIG_PACKAGE_luci-app-prism=y$' .config
+          grep -q '^CONFIG_PACKAGE_kmod-npu-tun=y$' .config
+          grep -q '^CONFIG_PACKAGE_kmod-tun=y$' .config
+          grep -q '^CONFIG_PACKAGE_kmod-nft-tproxy=y$' .config
+          grep -q '^CONFIG_PACKAGE_kmod-nft-socket=y$' .config
+          grep -q '^CONFIG_PACKAGE_kmod-nft-nat=y$' .config
+
+      - name: Download package sources
+        run: |
+          make -C "$ZWRT_DIR" download -j"$(nproc)" || make -C "$ZWRT_DIR" download -j1
+
+      - name: Compile firmware
+        run: |
+          make -C "$ZWRT_DIR" -j"$(nproc)" || make -C "$ZWRT_DIR" -j1 V=s
+          ccache -s || true
+
+      - name: Collect firmware images
+        id: images
+        run: |
+          set -euo pipefail
+          OUT="$ZWRT_DIR/$TARGET_DIR"
+          echo 'Build output:'
+          ls -lh "$OUT"
+
+          INITRAMFS=$(find "$OUT" -maxdepth 1 -type f -name "*${DEVICE}*initramfs.itb" | head -n 1 || true)
+          SYSUPGRADE=$(find "$OUT" -maxdepth 1 -type f -name "*${DEVICE}*squashfs-sysupgrade.bin" | head -n 1 || true)
+          test -n "$INITRAMFS" && test -s "$INITRAMFS" || { echo '::error::initramfs.itb not found'; exit 1; }
+          test -n "$SYSUPGRADE" && test -s "$SYSUPGRADE" || { echo '::error::squashfs-sysupgrade.bin not found'; exit 1; }
+
+          mkdir -p firmware
+          cp "$INITRAMFS" "firmware/${IMAGE_PREFIX}-initramfs.itb"
+          cp "$SYSUPGRADE" "firmware/${IMAGE_PREFIX}-squashfs-sysupgrade.bin"
+          cp "$ZWRT_DIR/.config" firmware/build.config
+          (
+            cd firmware
+            sha256sum *.itb *.bin build.config > SHA256SUMS
+          )
+          cat firmware/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          echo "zwrt_sha=$(git -C "$ZWRT_DIR" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zwrt-${{ inputs.device }}
+          path: firmware/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZWRT_SHA: ${{ steps.images.outputs.zwrt_sha }}
+          TAG: zwrt-${{ inputs.release_prefix }}-${{ github.run_number }}-${{ github.run_attempt }}
+        run: |
+          gh release create "$TAG" firmware/* \
+            --title "ZWRT $DISPLAY_NAME ($ZWRT_REF @ ${ZWRT_SHA:0:7})" \
+            --notes "Automated ZWRT build for $DISPLAY_NAME ($DEVICE).
+
+          - Source: fxfall/ZWRT@${ZWRT_REF} (${ZWRT_SHA})
+          - Build: #${GITHUB_RUN_NUMBER}, attempt ${GITHUB_RUN_ATTEMPT}
+          - Images: ${IMAGE_PREFIX}-initramfs.itb, ${IMAGE_PREFIX}-squashfs-sysupgrade.bin
+          - Flashing guide: https://github.com/fxfall/ZWRT/blob/next/docs/flashing/${GUIDE_FILE}
+
+          Verify downloads with SHA256SUMS before flashing."
