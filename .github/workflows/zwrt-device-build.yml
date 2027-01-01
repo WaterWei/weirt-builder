@@ -161,23 +161,23 @@ jobs:
           EOF
           make defconfig
           check() {
-            grep -q "^$1=y$" .config || { echo "::error::missing $1=y"; exit 1; }
+            grep -q "^$1$" .config || { echo "::error::missing $1"; exit 1; }
           }
-          check "CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}"
-          check CONFIG_IMAGEOPT
-          check CONFIG_VERSIONOPT
+          check "CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}=y"
+          check CONFIG_IMAGEOPT=y
+          check CONFIG_VERSIONOPT=y
           check 'CONFIG_VERSION_DIST="WeiRT"'
           check 'CONFIG_VERSION_NUMBER="25.12"'
-          check CONFIG_PACKAGE_luci-app-prism
-          check CONFIG_PACKAGE_kmod-nnp
-          check CONFIG_PACKAGE_kmod-tun
-          check CONFIG_PACKAGE_kmod-nft-tproxy
-          check CONFIG_PACKAGE_kmod-nft-socket
-          check CONFIG_PACKAGE_kmod-nft-nat
-          check CONFIG_PACKAGE_maofan-data
-          check CONFIG_PACKAGE_maofan-stun
-          check CONFIG_PACKAGE_luci-app-maofan
-          check CONFIG_PACKAGE_luci-theme-maofan
+          check CONFIG_PACKAGE_luci-app-prism=y
+          check CONFIG_PACKAGE_kmod-nnp=y
+          check CONFIG_PACKAGE_kmod-tun=y
+          check CONFIG_PACKAGE_kmod-nft-tproxy=y
+          check CONFIG_PACKAGE_kmod-nft-socket=y
+          check CONFIG_PACKAGE_kmod-nft-nat=y
+          check CONFIG_PACKAGE_maofan-data=y
+          check CONFIG_PACKAGE_maofan-stun=y
+          check CONFIG_PACKAGE_luci-app-maofan=y
+          check CONFIG_PACKAGE_luci-theme-maofan=y
 
       - name: Download package sources
         run: |
