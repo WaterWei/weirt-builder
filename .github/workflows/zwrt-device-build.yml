@@ -1,4 +1,4 @@
-name: Build ZWRT Device Firmware (Reusable)
+name: WeiRT Builder (Reusable)
 
 on:
   workflow_call:
@@ -8,19 +8,7 @@ on:
         required: true
         type: string
       device:
-        description: 'OpenWrt device profile (e.g. zte_f7005mv3 or skyworth_sk-d847n)'
-        required: true
-        type: string
-      display_name:
-        description: 'Human-readable model name for job/release titles'
-        required: true
-        type: string
-      release_prefix:
-        description: 'Release tag prefix (e.g. f7005mv3 or sk-d847n)'
-        required: true
-        type: string
-      guide_file:
-        description: 'Upstream flashing guide filename under docs/flashing'
+        description: 'OpenWrt device profile'
         required: true
         type: string
 
@@ -30,17 +18,21 @@ env:
   TARGET_DIR: bin/targets/zte/zx279133
   DEVICE: ${{ inputs.device }}
   IMAGE_PREFIX: immortalwrt-zte-zx279133-${{ inputs.device }}
-  DISPLAY_NAME: ${{ inputs.display_name }}
-  GUIDE_FILE: ${{ inputs.guide_file }}
   MAOFAN_THEME_REF: v1.3.6
 
 jobs:
   build:
-    name: Build ${{ inputs.device }}
+    name: Build WeiRT firmware (${{ inputs.device }})
     runs-on: ubuntu-22.04
     timeout-minutes: 360
 
     steps:
+      - name: Validate device profile
+        run: |
+          case "$DEVICE" in
+            ""|*[!a-z0-9_.-]*) echo "::error::invalid device profile: $DEVICE"; exit 1 ;;
+          esac
+
       - name: Checkout build configuration
         uses: actions/checkout@v4
 
@@ -215,7 +207,7 @@ jobs:
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: zwrt-${{ inputs.device }}
+          name: weirt-firmware-${{ inputs.device }}
           path: firmware/
           if-no-files-found: error
           retention-days: 30
@@ -224,16 +216,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ZWRT_SHA: ${{ steps.images.outputs.zwrt_sha }}
-          TAG: zwrt-${{ inputs.release_prefix }}-${{ github.run_number }}-${{ github.run_attempt }}
+          TAG: weirt-${{ github.run_number }}-${{ github.run_attempt }}
         run: |
           gh release create "$TAG" firmware/* \
-            --title "ZWRT $DISPLAY_NAME ($ZWRT_REF @ ${ZWRT_SHA:0:7})" \
-            --notes "Automated ZWRT build for $DISPLAY_NAME ($DEVICE).
+            --title "WeiRT Builder ($ZWRT_REF @ ${ZWRT_SHA:0:7})" \
+            --notes "Automated WeiRT Builder build for device profile ${DEVICE}.
 
           - Source: fxfall/ZWRT@${ZWRT_REF} (${ZWRT_SHA})
           - Build: #${GITHUB_RUN_NUMBER}, attempt ${GITHUB_RUN_ATTEMPT}
           - Images: ${IMAGE_PREFIX}-initramfs.itb, ${IMAGE_PREFIX}-squashfs-sysupgrade.bin
           - Default theme: MaoFan ${MAOFAN_THEME_REF} (luci-theme-maofan, enabled via uci-defaults)
-          - Flashing guide: https://github.com/fxfall/ZWRT/blob/${ZWRT_REF}/docs/flashing/${GUIDE_FILE}
+          - Flashing guide: https://github.com/fxfall/ZWRT/tree/${ZWRT_REF}/docs/flashing
 
           Verify downloads with SHA256SUMS before flashing."

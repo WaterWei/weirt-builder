@@ -1,4 +1,4 @@
-name: Build ZWRT SK-D847N Firmware
+name: WeiRT Builder
 
 on:
   workflow_dispatch:
@@ -8,12 +8,16 @@ on:
         required: true
         default: 'master'
         type: string
+      device:
+        description: 'Device profile (name from the ZWRT device definitions)'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: zwrt-sk-d847n-build
+  group: weirt-builder-${{ github.event.inputs.device }}
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +25,4 @@ jobs:
     uses: ./.github/workflows/zwrt-device-build.yml
     with:
       zwrt_ref: ${{ github.event.inputs.zwrt_ref || 'master' }}
-      device: skyworth_sk-d847n
-      display_name: SK-D847N
-      release_prefix: sk-d847n
-      guide_file: ttl-flash-sk-d847n.md
+      device: ${{ github.event.inputs.device }}
