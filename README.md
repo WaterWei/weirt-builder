@@ -39,7 +39,7 @@
 
 Prism 默认配置保持关闭（`enabled='0'`），`dataplane_mode='tun'`、`tun_stack='system'`、`npu_offload=1`、`sec_offload=1`、`ktls_tx=1`，Fake-IP 为 `198.18.0.0/15` / `fc00::/18`。刷入后在 LuCI **服务 → Prism** 中添加 sing-box JSON 配置/节点并启用即可。
 
-默认主题：固件内置 **MaoFan（猫点饭）** 主题 **v1.3.6**，包含 `luci-theme-maofan`、`luci-app-maofan`、`maofan-data`、`maofan-stun` 四个包；构建时固定从 `huladabang/luci-theme-maofan` 的 `v1.3.6` 标签复制到 `package/maofan/`。首次启动由 `files/etc/uci-defaults/98-maofan-default-theme` 把 `luci.main.mediaurlbase` 设为 `/luci-static/maofan`，所以刷机后默认显示 MaoFan 主题；需要换回其他主题可在 LuCI 里修改。`nlbwmon` 未默认加入（主题会在未安装时使用 conntrack 统计）。
+默认主题：固件内置 **MaoFan（猫点饭）** 主题，包含 `luci-theme-maofan`、`luci-app-maofan`、`maofan-data`、`maofan-stun` 四个包；构建时自动从 `huladabang/luci-theme-maofan` 解析最新版本 tag（当前为 `v1.3.6`）并浅克隆复制到 `package/maofan/`，不固定旧版本。首次启动由 `files/etc/uci-defaults/98-maofan-default-theme` 把 `luci.main.mediaurlbase` 设为 `/luci-static/maofan`，所以刷机后默认显示 MaoFan 主题；需要换回其他主题可在 LuCI 里修改。`nlbwmon` 未默认加入（主题会在未安装时使用 conntrack 统计）。
 
 工作流默认跟随上游 `master` 最新代码，不绑定旧提交；所有 WeiRT 定制都在 checkout 之后由 `.github/scripts/apply-weirt-rules.py` 以幂等替换规则重新应用，因此每次同步上游后都会以最新的 ZWRT 内核和软件源配置重新构建。上游结构变化导致某条规则匹配不上时，构建会直接报错，不会静默回退。内核模块和 Prism、MaoFan 主题随新固件一起编译/打包。
 
