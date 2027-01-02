@@ -10,5 +10,14 @@ staging_dir/
 logs/
 tmp/
 firmware/
+
+# Per-device local firmware, backups and runtime state
+firmware-maofan/
+tftp/
+backup/
+back/
+work/
+__pycache__/
+.env
 .config
 .config.old

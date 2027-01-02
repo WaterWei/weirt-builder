@@ -2,12 +2,22 @@
 
 用 GitHub Actions 构建基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) 的 WeiRT 固件。每次运行编译一个设备 profile，所有设备共用同一个可复用工作流 `.github/workflows/zwrt-device-build.yml`：主机依赖、Node.js 24、ccache 与 `dl/` 缓存、Prism `sing-box-zte` 打包、WeiRT 替换规则、MaoFan 主题安装、配置校验、编译、产物收集和 Release 发布逻辑都只维护一份。
 
+## 目录结构
+
+| 目录 | 设备 profile | 内容 |
+| --- | --- | --- |
+| `F7005MV3/` | `zte_f7005mv3` | `build.sh`（编译触发）+ `flash/`（F7005MV3 刷写脚本、工具和文档） |
+| `SK-D847N/` | `skyworth_sk-d847n` | `build.sh`（编译触发）+ `flash/`（SK-D847N 刷写步骤、工具、本地固件和备份） |
+| `.github/workflows/` | — | `WeiRT Builder` 入口和共享可复用工作流（GitHub Actions 要求工作流位于此目录） |
+| `.github/scripts/` | — | WeiRT 定制规则 |
+
+各设备的编译、刷写细节见 `F7005MV3/README.md`、`SK-D847N/README.md` 及各自 `flash/` 下的文档。
+
 ## 怎么触发编译
 
-1. 打开本仓库 **Actions → WeiRT Builder → Run workflow**。
-2. `zwrt_ref` 默认为 `master`，需要测试其他分支、标签或提交时填入对应引用。
-3. `device` 选择要编译的设备 profile（选项来自 ZWRT 上游设备定义）。
-4. 编译成功后，固件同时出现在该次运行的 **Artifacts** 和仓库的 **Releases** 中。
+1. 快捷触发：`./F7005MV3/build.sh` 或 `./SK-D847N/build.sh`（可附加 `zwrt_ref`，默认 `master`）。脚本通过已登录的 `gh` CLI 调用 GitHub Actions。
+2. 或打开本仓库 **Actions → WeiRT Builder → Run workflow**，`device` 填上表中对应的设备 profile，`zwrt_ref` 默认 `master`。
+3. 编译成功后，固件同时出现在该次运行的 **Artifacts** 和仓库的 **Releases** 中。
 
 ## 产物
 
@@ -19,7 +29,7 @@
 | `immortalwrt-zte-zx279133-<device>-squashfs-sysupgrade.bin` | 持久化系统包（在内存版中刷入，后续 LuCI 升级） |
 | `SHA256SUMS` | 固件校验值，刷机前请核对 |
 
-刷机步骤见 ZWRT 上游的刷机文档目录。
+各设备的刷写入口、脚本和教程见对应设备目录的 README 和 `flash/` 文档。
 
 ## 编译配置
 
@@ -35,4 +45,4 @@ Prism 默认配置保持关闭（`enabled='0'`），`dataplane_mode='tun'`、`tu
 
 品牌与版本：系统默认 hostname 设为 **WeiRT**（`config_generate` 默认值，加上首次启动的 `uci-defaults` 迁移规则，保留配置刷机也会改过来）；固件描述设为 `WeiRT 25.12`（`CONFIG_VERSION_DIST`/`CONFIG_VERSION_NUMBER`，并从 `/etc/openwrt_release`、`/etc/os-release` 中去掉修订号后缀）。
 
-本地参考源码已浅克隆在上一级目录的 `ZWRT/`（不纳入本仓库）。
+本地参考：`ZWRT/`（上游源码参考）和 `zte133-flash/`（原 F7005 刷机仓库参考）不纳入本仓库版本管理；F7005MV3 需要的刷写文件已抽取到 `F7005MV3/flash/`。各设备目录下的固件镜像、原厂备份、临时工作目录和 `.env` 也不提交到 Git（见 `.gitignore`）。
