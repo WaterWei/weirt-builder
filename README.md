@@ -1,48 +1,82 @@
 # WeiRT Builder
 
-用 GitHub Actions 构建基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) 的 WeiRT 固件。每次运行编译一个设备 profile，所有设备共用同一个可复用工作流 `.github/workflows/zwrt-device-build.yml`：主机依赖、Node.js 24、ccache 与 `dl/` 缓存、Prism `sing-box-zte` 打包、WeiRT 替换规则、MaoFan 主题安装、配置校验、编译、产物收集和 Release 发布逻辑都只维护一份。
+用 GitHub Actions 构建基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) 的 WeiRT 固件，并集中存放各设备的刷机脚本。
 
-## 目录结构
+- 支持设备：`F7005MV3`（profile `zte_f7005mv3`）、`SK-D847N`（profile `skyworth_sk-d847n`）
+- 固件内置：WeiRT 品牌与默认配置、Prism + sing-box-zte、MaoFan 主题（自动使用最新版本 tag）
+- 产物：`initramfs`（首次 TTL/TFTP 引导）和 `squashfs-sysupgrade`（持久化/日常升级），发布到 Actions Artifacts 和 Releases
 
-| 目录 | 设备 profile | 内容 |
-| --- | --- | --- |
-| `F7005MV3/` | `zte_f7005mv3` | `build.sh`（编译触发）+ `flash/`（F7005MV3 刷写脚本、工具和文档） |
-| `SK-D847N/` | `skyworth_sk-d847n` | `build.sh`（编译触发）+ `flash/`（SK-D847N 刷写步骤、工具、本地固件和备份） |
-| `.github/workflows/` | — | `WeiRT Builder` 入口和共享可复用工作流（GitHub Actions 要求工作流位于此目录） |
-| `.github/scripts/` | — | WeiRT 定制规则 |
+## 快速开始
 
-各设备的编译、刷写细节见 `F7005MV3/README.md`、`SK-D847N/README.md` 及各自 `flash/` 下的文档。
+### 1. 编译
 
-## 怎么触发编译
+需要本机已安装并登录 GitHub CLI（`gh auth login`）。
 
-1. 快捷触发：`./F7005MV3/build.sh` 或 `./SK-D847N/build.sh`（可附加 `zwrt_ref`，默认 `master`）。脚本通过已登录的 `gh` CLI 调用 GitHub Actions。
-2. 或打开本仓库 **Actions → WeiRT Builder → Run workflow**，`device` 填上表中对应的设备 profile，`zwrt_ref` 默认 `master`。
-3. 编译成功后，固件同时出现在该次运行的 **Artifacts** 和仓库的 **Releases** 中。
+```bash
+./F7005MV3/build.sh          # 默认 zwrt_ref=master
+./SK-D847N/build.sh          # 可加分支/标签，如 ./SK-D847N/build.sh master
+```
 
-## 产物
+也可以打开 GitHub 仓库的 **Actions → WeiRT Builder → Run workflow**，手动选择 `device` 和 `zwrt_ref`。
 
-每次运行产出（文件名中的 `<device>` 为本次选择的设备 profile）：
+### 2. 下载固件
 
-| 文件 | 用途 |
+`SK-D847N` 可以直接从 Releases 自动下载最新匹配固件并校验：
+
+```bash
+cd SK-D847N/flash
+python3 tools/fetch_firmware.py
+./tools/check_firmware.sh
+```
+
+指定版本用 `python3 tools/fetch_firmware.py --release <tag>`。`F7005MV3` 请从对应 Actions 运行的 Artifacts 或 Releases 下载 `immortalwrt-zte-zx279133-zte_f7005mv3-*`。
+
+### 3. 刷机
+
+| 设备 | 入口 |
 | --- | --- |
-| `immortalwrt-zte-zx279133-<device>-initramfs.itb` | TTL + TFTP 内存引导包（首次刷机） |
-| `immortalwrt-zte-zx279133-<device>-squashfs-sysupgrade.bin` | 持久化系统包（在内存版中刷入，后续 LuCI 升级） |
-| `SHA256SUMS` | 固件校验值，刷机前请核对 |
+| F7005MV3 | [F7005MV3/flash/README.md](F7005MV3/flash/README.md)，完整教程在 `flash/docs/` |
+| SK-D847N | [SK-D847N/flash/刷机步骤.md](SK-D847N/flash/刷机步骤.md) |
 
-各设备的刷写入口、脚本和教程见对应设备目录的 README 和 `flash/` 文档。
+刷机前请先读对应文档，确认设备 profile 与固件一致，并保留原厂备份。下载的固件、原厂备份、临时目录和 `.env` 都只保留在本地，已由 `.gitignore` 排除，不会提交。
 
-## 编译配置
+## 用 Agent 自动化
 
-每个设备 profile 都使用 ZWRT 官方 3 行最小配置加 `CONFIG_CCACHE=y` 和同一套 WeiRT/Prism/MaoFan 选项，并由设备定义自动带上 LuCI、`luci-app-zte-pon`、NPU/PON 驱动等默认包。启用了 ccache 与 `dl/` 缓存以加快重复编译；构建机的 Node.js 环境通过 `actions/setup-node@v7` 固定为 Node.js 24，并在构建前校验主版本号。
+仓库根目录的 [AGENTS.md](AGENTS.md) 是给 Agent 的操作规范。任何能执行终端命令的 Agent（如 DSH、Claude Code、Codex 等）都可以按下面的方式使用本项目。
 
-固件内置 **Prism**（ZWRT 源码自带的 `luci-app-prism`，负责 nftables 透明代理、Fake-IP、`npu_tun` 硬件直通与 BTTL SEC/kTLS 编排）和 **sing-box-zte** 定制核心：构建时从 `v62p7w24s9-pixel/sing-box-zte` 的 `v1.14.8-zxsec.2` 下载 arm64 静态二进制，校验 SHA256 后放入固件 `/etc/prism/core/sing-box`，并把 Prism 默认配置改为 `core_type='singbox'`、`core_mode='custom'`。同时显式编入 `kmod-nft-tproxy`、`kmod-nft-socket`、`kmod-nft-nat`、`kmod-nnp`、`kmod-tun`；不再需要 PassWall 2、Xray、ChinaDNS-NG 及任何第三方 PassWall 源码 feed。
+**建议分工**
 
-Prism 默认配置保持关闭（`enabled='0'`），`dataplane_mode='tun'`、`tun_stack='system'`、`npu_offload=1`、`sec_offload=1`、`ktls_tx=1`，Fake-IP 为 `198.18.0.0/15` / `fc00::/18`。刷入后在 LuCI **服务 → Prism** 中添加 sing-box JSON 配置/节点并启用即可。
+- Agent 可直接做：触发编译、等待 Actions、下载并校验固件、只读检查设备、整理日志。
+- 需要先得到人工确认：写 flash、擦除分区、修改 U-Boot env、重启或断电。
+- 永远不要提交或上传固件、原厂备份、`.env` 等本机文件。
 
-默认主题：固件内置 **MaoFan（猫点饭）** 主题，包含 `luci-theme-maofan`、`luci-app-maofan`、`maofan-data`、`maofan-stun` 四个包；构建时自动从 `huladabang/luci-theme-maofan` 解析最新版本 tag（当前为 `v1.3.6`）并浅克隆复制到 `package/maofan/`，不固定旧版本。首次启动由 `files/etc/uci-defaults/98-maofan-default-theme` 把 `luci.main.mediaurlbase` 设为 `/luci-static/maofan`，所以刷机后默认显示 MaoFan 主题；需要换回其他主题可在 LuCI 里修改。`nlbwmon` 未默认加入（主题会在未安装时使用 conntrack 统计）。
+**提示词 1：自动构建并交付固件（不刷机）**
 
-工作流默认跟随上游 `master` 最新代码，不绑定旧提交；所有 WeiRT 定制都在 checkout 之后由 `.github/scripts/apply-weirt-rules.py` 以幂等替换规则重新应用，因此每次同步上游后都会以最新的 ZWRT 内核和软件源配置重新构建。上游结构变化导致某条规则匹配不上时，构建会直接报错，不会静默回退。内核模块和 Prism、MaoFan 主题随新固件一起编译/打包。
+```text
+你在 WeiRT Builder 仓库里工作，先阅读 README.md 和 AGENTS.md。
+1. 运行 ./SK-D847N/build.sh（或 ./F7005MV3/build.sh）；用 gh run list / gh run view 等待最新一次
+   WeiRT Builder 运行完成；失败时读取失败日志并总结原因。
+2. 成功后进入 SK-D847N/flash，运行 python3 tools/fetch_firmware.py，再运行 ./tools/check_firmware.sh。
+3. 把 Release 链接、固件路径、SHA256 校验结果和本次使用的 MaoFan 主题 tag 告诉我。
+不要自动刷机，不要提交固件、备份或 .env。
+```
 
-品牌与版本：系统默认 hostname 设为 **WeiRT**（`config_generate` 默认值，加上首次启动的 `uci-defaults` 迁移规则，保留配置刷机也会改过来）；固件描述设为 `WeiRT 25.12`（`CONFIG_VERSION_DIST`/`CONFIG_VERSION_NUMBER`，并从 `/etc/openwrt_release`、`/etc/os-release` 中去掉修订号后缀）。
+**提示词 2：在已接好 TTL/网线的 SK-D847N 上协助刷机**
 
-本地参考：`ZWRT/`（上游源码参考）和 `zte133-flash/`（原 F7005 刷机仓库参考）不纳入本仓库版本管理；F7005MV3 需要的刷写文件已抽取到 `F7005MV3/flash/`。各设备目录下的固件镜像、原厂备份、临时工作目录和 `.env` 也不提交到 Git（见 `.gitignore`）。SK-D847N 的固件可在 `SK-D847N/flash/` 下运行 `python3 tools/fetch_firmware.py` 从 Releases 按需下载，原厂备份只保留在本地。
+```text
+阅读 SK-D847N/flash/刷机步骤.md 和 AGENTS.md。先做只读检查（串口、网络、固件校验）并把计划列给我。
+每次写 flash、擦除分区、修改 U-Boot env 或重启前，必须停下来征求我的确认；全程保留串口日志。
+本地原厂备份在 SK-D847N/flash/backup/，不要上传到 Git，不要删除。
+```
+
+## 目录
+
+| 路径 | 内容 |
+| --- | --- |
+| `F7005MV3/` | 该设备的 `build.sh` 和 `flash/` 刷写脚本/文档 |
+| `SK-D847N/` | 该设备的 `build.sh` 和 `flash/` 刷机步骤/工具/本地备份 |
+| `.github/workflows/` | `WeiRT Builder` 编译入口与共享工作流 |
+| `.github/scripts/` | WeiRT 定制规则 |
+| `AGENTS.md` | 给 Agent 的项目操作规范 |
+
+> GitHub Actions 要求工作流位于 `.github/workflows/`，所以各设备的 `build.sh` 是编译触发脚本，实际构建逻辑由两个工作流共享。本地参考目录 `ZWRT/`、`zte133-flash/` 以及固件、备份、临时目录和 `.env` 均不纳入 Git。
