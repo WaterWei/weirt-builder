@@ -34,7 +34,7 @@ jobs:
           esac
 
       - name: Checkout build configuration
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install host build dependencies
         run: |
@@ -54,7 +54,7 @@ jobs:
           ccache -M 5G
 
       - name: Setup Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           check-latest: true
@@ -65,7 +65,7 @@ jobs:
           test "$(node -p 'process.versions.node.split(".")[0]')" = "24"
 
       - name: Checkout ZWRT source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: fxfall/ZWRT
           ref: ${{ env.ZWRT_REF }}
@@ -73,7 +73,7 @@ jobs:
           fetch-depth: 1
 
       - name: Restore ccache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ccache-${{ runner.os }}-${{ env.ZWRT_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -82,7 +82,7 @@ jobs:
             ccache-${{ runner.os }}-
 
       - name: Restore downloaded source archives
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.ZWRT_DIR }}/dl
           key: dl-${{ runner.os }}-${{ hashFiles(format('{0}/feeds.conf.default', env.ZWRT_DIR)) }}-${{ github.run_id }}
@@ -205,7 +205,7 @@ jobs:
           echo "zwrt_sha=$(git -C "$ZWRT_DIR" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Upload workflow artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: weirt-firmware-${{ inputs.device }}
           path: firmware/
