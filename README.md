@@ -45,4 +45,4 @@ Prism 默认配置保持关闭（`enabled='0'`），`dataplane_mode='tun'`、`tu
 
 品牌与版本：系统默认 hostname 设为 **WeiRT**（`config_generate` 默认值，加上首次启动的 `uci-defaults` 迁移规则，保留配置刷机也会改过来）；固件描述设为 `WeiRT 25.12`（`CONFIG_VERSION_DIST`/`CONFIG_VERSION_NUMBER`，并从 `/etc/openwrt_release`、`/etc/os-release` 中去掉修订号后缀）。
 
-本地参考：`ZWRT/`（上游源码参考）和 `zte133-flash/`（原 F7005 刷机仓库参考）不纳入本仓库版本管理；F7005MV3 需要的刷写文件已抽取到 `F7005MV3/flash/`。各设备目录下的固件镜像、原厂备份、临时工作目录和 `.env` 也不提交到 Git（见 `.gitignore`）。
+本地参考：`ZWRT/`（上游源码参考）和 `zte133-flash/`（原 F7005 刷机仓库参考）不纳入本仓库版本管理；F7005MV3 需要的刷写文件已抽取到 `F7005MV3/flash/`。各设备目录下的固件镜像、原厂备份、临时工作目录和 `.env` 也不提交到 Git（见 `.gitignore`）。SK-D847N 的固件可在 `SK-D847N/flash/` 下运行 `python3 tools/fetch_firmware.py` 从 Releases 按需下载，原厂备份只保留在本地。

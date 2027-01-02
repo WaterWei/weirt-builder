@@ -22,13 +22,10 @@
 
 刷机资料在 `flash/`：
 
-- 步骤文档：`flash/刷机步骤.md`（从校验固件到刷后验证）
-- 工具：`flash/tools/`（TFTP 服务、网络准备/恢复、内存版备份、固件校验）
-- 本地固件：`flash/firmware/`（旧构建）和 `flash/firmware-maofan/`（`master @ f22099a`，含 WeiRT/Prism 和默认 MaoFan 主题）
-- 本地备份：`flash/backup/`（6 个原厂只读分区和整片 256 MiB 原厂备份）
-- `flash/tftp/`：U-Boot TFTP 用的 initramfs
+- 步骤文档：`flash/刷机步骤.md`（从下载/校验固件到刷后验证）
+- 工具：`flash/tools/`（TFTP 服务、网络准备/恢复、内存版备份、固件校验、`fetch_firmware.py`）
+- 固件：不随仓库保存；运行 `python3 flash/tools/fetch_firmware.py` 会从 [Releases](https://github.com/WaterWei/weirt-builder/releases) 下载最新 SK-D847N 固件到 `flash/firmware/` 并校验 SHA256（当前最新含 MaoFan 默认主题的构建为 `zwrt-sk-d847n-5-1`）
+- 本地备份：`flash/backup/`（6 个原厂只读分区和整片 256 MiB 原厂备份，仅本地保留，不可从 Release 下载）
 - `flash/docs/SK-D847N-可行性评估.md`：可行性评估记录
 
-`flash/firmware*/`、`flash/tftp/`、`flash/backup/` 含固件和备份，体积较大，已在 `.gitignore` 中，不提交到 Git；当前本地目录保留这些文件。需要重新获取固件可从 [Releases](https://github.com/WaterWei/weirt-builder/releases) 下载。
-
-最新含 MaoFan 主题的 SK-D847N 固件：Release `zwrt-sk-d847n-5-1`（`master @ f22099a`），即 `flash/firmware-maofan/`。
+`flash/backup/` 里的原厂备份必须本地保留（约 284M），已在 `.gitignore` 中，不提交到 Git；`flash/firmware/`、`flash/tftp/` 是刷机时按需生成的目录，同样不提交到 Git。重新获取固件运行 `python3 flash/tools/fetch_firmware.py` 即可。
